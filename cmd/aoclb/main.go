@@ -32,7 +32,7 @@ func main() {
 	}
 
 	j, err := s.NewJob(
-		gocron.DurationJob(time.Minute/2),
+		gocron.DurationJob(time.Minute * 45),
 		gocron.NewTask(func(db *database.DatabaseInst) {
 			// return // disable fetching for now
 
