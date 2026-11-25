@@ -7,7 +7,7 @@ import (
 	"uocsclub.net/aoclb/internal/types"
 )
 
-templ LandingPage(loginWidget templ.Component, loggedIn bool) {
+templ LandingPage(loginWidget templ.Component, loggedIn bool, leaderboardYear int) {
 	<div class="nav sticky bg-[#0f0f23] top-0 left-0 right-0 flex flex-row p-2">
 		<span class="flex flex-row gap-4 self-start mr-auto">
 			<a hx-boost="true" href="/">Home</a>
@@ -22,7 +22,11 @@ templ LandingPage(loginWidget templ.Component, loggedIn bool) {
 		if loggedIn {
 			<span hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-get="/usermodifiers"></span>
 		}
-		<span hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-get="/leaderboard"></span>
+		<span hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-include="find input" hx-get="/leaderboard">
+            if leaderboardYear > 0 {
+                <input type="hidden" name="year" value={leaderboardYear} />
+            }
+        </span>
 	</div>
 }
 

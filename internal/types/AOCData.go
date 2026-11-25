@@ -9,7 +9,7 @@ import (
 type AOCData = map[int]*AOCUserLB
 
 type AOCUserLB struct {
-	Year           string
+	Year           int
 	User           AOCUser
 	Score          int                    // local LB score
 	Completions    map[int]*AOCCompletion // indexed by day

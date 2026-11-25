@@ -11,7 +11,7 @@ import (
 	"uocsclub.net/aoclb/internal/types"
 )
 
-func (d *DatabaseInst) GetLeaderboard(year string) (types.AOCData, error) {
+func (d *DatabaseInst) GetLeaderboard(year int) (types.AOCData, error) {
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,7 +19,6 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/session"
 	"github.com/gofiber/storage/sqlite3/v2"
 	"uocsclub.net/aoclb/internal/database"
-	"uocsclub.net/aoclb/internal/fetcher"
 	"uocsclub.net/aoclb/internal/types"
 	"uocsclub.net/aoclb/internal/web/templates"
 )
@@ -30,9 +30,15 @@ type Server struct {
 	store  *session.Store
 }
 
+type ServerYearConfig struct {
+	Year     int
+	DayCount int
+}
+
 type ServerConfig struct {
 	Port                    int
-	Year                    string
+	Host                    string
+	YearConfigs             []*ServerYearConfig
 	OAuth2GithubClientId    string
 	OAuth2GithubRedirectURI string
 	OAuth2GithubSecret      string
@@ -86,6 +92,40 @@ func InitServer(config ServerConfig, db *database.DatabaseInst) *Server {
 	return s
 }
 
+// pass FormValue("key", "")
+func (s *Server) DetermineYearToRender(formValue string) *ServerYearConfig {
+	var year *ServerYearConfig = nil
+	i_year := 0
+	if len(formValue) != 0 {
+		ii_year, ok := strconv.Atoi(formValue)
+		if ok == nil {
+			i_year = ii_year
+		}
+	}
+
+	for _, y := range s.config.YearConfigs {
+		if year == nil {
+			year = y
+		}
+		if y.Year == i_year {
+			year = y
+			break
+		}
+		if y.Year > year.Year {
+			year = y
+		}
+	}
+
+	if year == nil {
+		year = &ServerYearConfig{
+			Year: 1969,
+			DayCount: 69,
+		}
+	}
+
+	return year
+}
+
 func (s *Server) HandleRoot(c *fiber.Ctx) error {
 	sess, err := s.store.Get(c)
 	if err != nil {
@@ -111,20 +151,34 @@ func (s *Server) HandleRoot(c *fiber.Ctx) error {
 	loginWidget = templates.GithubLogin(s.config.OAuth2GithubClientId, redirectUri)
 logged_out:
 
+	yearConfig := s.DetermineYearToRender(c.Query("year", ""))
+
 	return s.Render(c, templates.LandingPage(
 		loginWidget,
 		loggedIn,
+		yearConfig.Year,
 	))
 }
 
 func (s *Server) HandleLeaderboard(c *fiber.Ctx) error {
-	data, err := s.db.GetLeaderboard(s.config.Year)
+	yearConfig := s.DetermineYearToRender(c.Query("year", ""))
+	data, err := s.db.GetLeaderboard(yearConfig.Year)
 	if err != nil {
 		log.Println(err)
 		return c.SendStatus(http.StatusInternalServerError)
 	}
 
-	return s.Render(c, templates.AOCLeaderboard(data, fetcher.EstimateAOCDayCount(s.config.Year)))
+	if c.Get("HX-Request") != "true" {
+		return s.HandleRoot(c)
+	}
+
+	listedYears := []int{}
+	for _, y := range s.config.YearConfigs {
+		listedYears = append(listedYears, y.Year)
+	}
+	slices.Reverse(listedYears)
+
+	return s.Render(c, templates.AOCLeaderboard(data, listedYears, yearConfig.Year, yearConfig.DayCount))
 }
 
 func (s *Server) HandleOAuthRedir(c *fiber.Ctx) error {
@@ -368,6 +422,9 @@ func (s *Server) HandleLogout(c *fiber.Ctx) error {
 }
 
 func (s *Server) HandleModifiers(c *fiber.Ctx) error {
+	if c.Get("HX-Request") != "true" {
+		return redirect(c, "/")
+	}
 	modifiers, err := s.db.GetModifiers()
 	if err != nil {
 		log.Println(err)
@@ -377,8 +434,10 @@ func (s *Server) HandleModifiers(c *fiber.Ctx) error {
 	return s.Render(c, templates.ModifiersPage(modifiers))
 }
 
-
 func (s *Server) HandleAbout(c *fiber.Ctx) error {
+	if c.Get("HX-Request") != "true" {
+		return redirect(c, "/")
+	}
 	return s.Render(c, templates.About())
 }
 
@@ -391,6 +450,9 @@ type userSubmissionFormBody struct {
 }
 
 func (s *Server) HandleUserModifiersGet(c *fiber.Ctx) error {
+	if c.Get("HX-Request") != "true" {
+		return redirect(c, "/")
+	}
 	if !s.ValidateGithubLogin(c) {
 		return c.SendStatus(http.StatusForbidden)
 	}
@@ -404,7 +466,7 @@ func (s *Server) HandleUserModifiersGet(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusInternalServerError)
 	}
 
-	userSubmissions, err := s.db.GetUserSubmissions(s.config.Year, aocId)
+	userSubmissions, err := s.db.GetUserSubmissions(2025, aocId) // TODO
 	if err != nil {
 		log.Println(err)
 		return c.SendStatus(http.StatusInternalServerError)
@@ -431,7 +493,7 @@ func (s *Server) HandleUserModifiersGet(c *fiber.Ctx) error {
 		}
 	}
 
-	return s.Render(c, templates.UserModifiers(userSubmissions, modifiers, fetcher.EstimateAOCDayCount(s.config.Year), formPrefill))
+	return s.Render(c, templates.UserModifiers(userSubmissions, modifiers, 12, formPrefill)) // TODO
 }
 
 func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
@@ -485,13 +547,13 @@ func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusUnprocessableEntity)
 	}
 
-	dayCount := fetcher.EstimateAOCDayCount(s.config.Year)
+	dayCount := 12 // TODO
 
 	if len(submission.SubmissionUrl) == 0 {
 		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Missing submission url"))
 	}
 
-	if submission.Date <= 0 || submission.Date > fetcher.EstimateAOCDayCount(s.config.Year) {
+	if submission.Date <= 0 || submission.Date > dayCount {
 		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Invalid date"))
 	}
 
@@ -555,13 +617,13 @@ func (s *Server) HandleUserModifiersPost(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusUnprocessableEntity)
 	}
 
-	dayCount := fetcher.EstimateAOCDayCount(s.config.Year)
+	dayCount := 12 // TODO
 
 	if len(submission.SubmissionUrl) == 0 {
 		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Missing submission url"))
 	}
 
-	if submission.Date <= 0 || submission.Date > fetcher.EstimateAOCDayCount(s.config.Year) {
+	if submission.Date <= 0 || submission.Date > dayCount {
 		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Invalid date"))
 	}
 
@@ -576,7 +638,7 @@ func (s *Server) HandleUserModifiersPost(c *fiber.Ctx) error {
 
 	submission.AOCSubmissionModifier = *langModifier
 
-	submission, err = s.db.AddUserSubmission(s.config.Year, submission)
+	submission, err = s.db.AddUserSubmission(2025, submission) // TODO
 	if err != nil {
 		return c.SendStatus(http.StatusInternalServerError)
 	}

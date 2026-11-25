@@ -6,13 +6,24 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
+	"io"
 
 	"uocsclub.net/aoclb/internal/types"
 )
 
-func FetchAOCLeaderboard(config *AOCFetcherConfig) (types.AOCData, error) {
+type AOCFetcherConfig struct {
+	SessionCookie string
+	LeaderboardId string
+	Year          int
+	DayCount      int
+	StartTime     time.Time
+	EndTime       time.Time
+	UserAgent     string
+}
 
-	client := &http.Client{}
+func FetchAOCLeaderboard(config *AOCFetcherConfig) (types.AOCData, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
 
 	req, err := http.NewRequest(
 		"GET",
@@ -24,6 +35,8 @@ func FetchAOCLeaderboard(config *AOCFetcherConfig) (types.AOCData, error) {
 		log.Println("WARN: Failed to create AOC request body")
 		return nil, errors.New("Failed to fetch AOC")
 	}
+
+	req.Header.Add("User-Agent", config.UserAgent)
 
 	req.AddCookie(&http.Cookie{
 		Name:  "session",
@@ -47,7 +60,10 @@ func FetchAOCLeaderboard(config *AOCFetcherConfig) (types.AOCData, error) {
 	requestData := AOCResponseLeaderboard{}
 	err = decoder.Decode(&requestData)
 	if err != nil {
-		log.Printf("ERROR: %s\n", err)
+		body, err := io.ReadAll(resp.Body)
+		if err == nil {
+			log.Printf("ERROR: %s\n", string(body))
+		}
 		return nil, errors.New("Failed to fetch AOC")
 	}
 

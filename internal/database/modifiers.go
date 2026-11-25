@@ -10,14 +10,14 @@ import (
 	"uocsclub.net/aoclb/internal/types"
 )
 
-func (d *DatabaseInst) GetUserSubmissions(year string, aocUserId int) ([]*types.AOCUserSubmission, error) {
+func (d *DatabaseInst) GetUserSubmissions(year int, aocUserId int) ([]*types.AOCUserSubmission, error) {
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
 	return getUserSubmissionsByFilter(d.db, "user_id = ? AND year = ?", aocUserId, year)
 }
 
-func (d *DatabaseInst) AddUserSubmission(year string, submission *types.AOCUserSubmission) (*types.AOCUserSubmission, error) {
+func (d *DatabaseInst) AddUserSubmission(year int, submission *types.AOCUserSubmission) (*types.AOCUserSubmission, error) {
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
