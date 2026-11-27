@@ -44,12 +44,20 @@ h1 {
     @apply text-center font-bold text-2xl underline pl-10;
 }
 
-h2 {
-    @apply text-center font-bold text-xl;
-}
-
 h2::before,
 h2::after {
     @apply  mx-2;
     content: "---"
+}
+h2 {
+    @apply text-center font-bold text-2xl;
+}
+
+h3::before,
+h3::after {
+    @apply  mx-2;
+    content: "---"
+}
+h3 {
+    @apply text-center font-bold text-xl;
 }
