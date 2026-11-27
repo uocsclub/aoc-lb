@@ -65,7 +65,7 @@ func (d *DatabaseInst) GetLeaderboard(year int) (types.AOCData, error) {
 			}
 
 		}
-		entry.Modifiers, _ = getUserSubmissionsByFilter(d.db, " user_id = ? AND year = ?", entry.User.UserId, year)
+		entry.Modifiers, _ = getUserSubmissionsByFilter(d.db, " user_id = ? AND year = ?", &d.modifiers, entry.User.UserId, year)
 
 		data[entry.User.UserId] = entry
 	}

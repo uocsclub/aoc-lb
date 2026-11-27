@@ -14,7 +14,7 @@ func (d *DatabaseInst) GetUserSubmissions(year int, aocUserId int) ([]*types.AOC
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
-	return getUserSubmissionsByFilter(d.db, "user_id = ? AND year = ?", aocUserId, year)
+	return getUserSubmissionsByFilter(d.db, "user_id = ? AND year = ?", &d.modifiers, aocUserId, year)
 }
 
 func (d *DatabaseInst) AddUserSubmission(year int, submission *types.AOCUserSubmission) (*types.AOCUserSubmission, error) {
@@ -117,7 +117,7 @@ func (d *DatabaseInst) GetUserSubmissionById(submissionId int) (*types.AOCUserSu
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
-	submissions, err := getUserSubmissionsByFilter(d.db, " id = ?", submissionId)
+	submissions, err := getUserSubmissionsByFilter(d.db, " id = ?", &d.modifiers, submissionId)
 	if err != nil {
 		return nil, err
 	}
@@ -128,39 +128,49 @@ func (d *DatabaseInst) GetUserSubmissionById(submissionId int) (*types.AOCUserSu
 	return submissions[0], nil
 }
 
-func (d *DatabaseInst) GetModifiers() ([]*types.AOCSubmissionModifier, error) {
-	d.dbLock.Lock()
-	defer d.dbLock.Unlock()
+func (d *DatabaseInst) GetModifiers(year int) []*types.AOCSubmissionModifier {
+	out := []*types.AOCSubmissionModifier{}
 
-	return getModifiersByFilter(d.db, "")
-}
-
-func (d *DatabaseInst) GetModifiersByLanguageName(languageName string) (*types.AOCSubmissionModifier, error) {
-	d.dbLock.Lock()
-	defer d.dbLock.Unlock()
-
-	modifiers, err := getModifiersByFilter(d.db, " language_name = ? ", languageName)
-	if err != nil {
-		return nil, err
-	}
-	if len(modifiers) == 0 {
-		return nil, nil
+	if _, exists := d.modifiers[year]; !exists {
+		return out
 	}
 
-	return modifiers[0], nil
+	for k, v := range d.modifiers[year] {
+		out = append(out, &types.AOCSubmissionModifier{
+			LanguageName:       k,
+			ModifierDecPercent: v,
+		})
+	}
+
+	return out
 }
 
-func getUserSubmissionsByFilter(db *sql.DB, filter string, args ...any) ([]*types.AOCUserSubmission, error) {
+func (d *DatabaseInst) GetModifiersByLanguageName(year int, languageName string) *types.AOCSubmissionModifier {
+	if _, exists := d.modifiers[year]; !exists {
+		log.Println("here1")
+		return nil
+	}
+
+	if _, exists := d.modifiers[year][languageName]; !exists {
+		return nil
+	}
+
+	return &types.AOCSubmissionModifier{
+		LanguageName:       languageName,
+		ModifierDecPercent: d.modifiers[year][languageName],
+	}
+}
+
+func getUserSubmissionsByFilter(db *sql.DB, filter string, modifiers *map[int]YearModifiers, args ...any) ([]*types.AOCUserSubmission, error) {
 
 	query := `SELECT 
 			day,
+			year,
 			submission_url,
-			m.language_name,
-			modifier_dec_percent,
+			language_name,
 			user_id,
 			id
-		FROM modifier_submission AS s 
-		LEFT JOIN modifiers m ON s.language_name = m.language_name`
+		FROM modifier_submission`
 	if len(filter) != 0 {
 		query += " WHERE " + filter
 	}
@@ -176,7 +186,7 @@ func getUserSubmissionsByFilter(db *sql.DB, filter string, args ...any) ([]*type
 		rowData := &types.AOCUserSubmission{}
 		var dayString string
 
-		err = rows.Scan(&dayString, &rowData.SubmissionUrl, &rowData.LanguageName, &rowData.ModifierDecPercent, &rowData.AocUserId, &rowData.Id)
+		err = rows.Scan(&dayString, &rowData.Year, &rowData.SubmissionUrl, &rowData.LanguageName, &rowData.AocUserId, &rowData.Id)
 		if err != nil {
 			log.Println(err)
 			continue
@@ -208,37 +218,15 @@ func getUserSubmissionsByFilter(db *sql.DB, filter string, args ...any) ([]*type
 			continue
 		}
 
-		output = append(output, rowData)
-	}
+		if _, exists := (*modifiers)[rowData.Year]; exists {
+			if v, exists := (*modifiers)[rowData.Year][rowData.LanguageName]; exists {
+				rowData.ModifierDecPercent = v
+				goto MODIFIER_SET
+			}
 
-	return output, nil
-}
-
-func getModifiersByFilter(db *sql.DB, filter string, args ...any) ([]*types.AOCSubmissionModifier, error) {
-
-	query := `SELECT 
-			language_name,
-			modifier_dec_percent
-		FROM modifiers`
-
-	if len(filter) != 0 {
-		query += " WHERE " + filter
-	}
-	rows, err := db.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-
-	output := []*types.AOCSubmissionModifier{}
-
-	for rows.Next() {
-		rowData := &types.AOCSubmissionModifier{}
-
-		err := rows.Scan(&rowData.LanguageName, &rowData.ModifierDecPercent)
-		if err != nil {
-			log.Println(err)
-			continue
 		}
+		rowData.ModifierDecPercent = 0
+	MODIFIER_SET:
 
 		output = append(output, rowData)
 	}

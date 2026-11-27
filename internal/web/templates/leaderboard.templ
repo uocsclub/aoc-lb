@@ -3,34 +3,20 @@ package templates
 import (
 	"slices"
 	"strings"
-    "fmt"
 	"uocsclub.net/aoclb/internal/types"
 )
 
-templ AOCLeaderboard(data types.AOCData, listedYears []int, selectedYear int, daycount int) {
+templ AOCLeaderboard(data types.AOCData,  daycount int) {
 	<div
         id="aoc-leaderboard"
-		class="min-w-200 flex flex-col items-center"
+		class="min-w-200 flex flex-col items-center pb-10 overflow-y-auto h-[100%]"
 		hx-trigger="refresh-leaderboard from:body"
-		hx-get={ fmt.Sprintf("/leaderboard?year=%d", selectedYear) }
+		hx-get="/leaderboard"
+        hx-include="#selected-year"
 		hx-target="this"
 		hx-swap="outerHTML"
 	>
-        <div class="nav sticky bg-[#0f0f23] top-0 left-0 right-0 flex flex-row p-2 w-[100%]">
-            <span class="flex flex-row gap-4 self-start">
-            for _, year := range listedYears {
-                <a 
-                    hx-boost="true" 
-                    href={fmt.Sprintf("/leaderboard?year=%d", year)}
-                    hx-target="#aoc-leaderboard"
-                    if year == selectedYear {
-                        class="!text-[#ffff66]"
-                    }
-                >{year}</a>
-            }
-            </span>
-        </div>
-		<div class="break-keep overflow-scroll">
+		<div class="break-keep">
 			{{
 				entries := make([]*types.AOCUserLB, 0, len(data))
 				for _, entry := range data {
@@ -48,7 +34,7 @@ templ AOCLeaderboard(data types.AOCData, listedYears []int, selectedYear int, da
 				})
 			}}
             if len(entries) == 0 {
-                <p>Sorry, no entries yet, please come back later</p>
+                <p class="text-center">Sorry, no entries yet, please come back later</p>
             }
             for idx, entry := range entries {
                 @AOCLeaderboardEntry(entry, idx, daycount)

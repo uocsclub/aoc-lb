@@ -18,5 +18,51 @@ years:
     start_time: "2026-12-01 00:00:00"
     end_time: "2026-12-31 23:59:59"
     timezone: "America/Toronto"
-
-
+    modifiers:
+      - { language: "Custom made language", modifier: 50 }
+      - { language: "VHDL", modifier: 40 }
+      - { language: "Verilog", modifier: 40 }
+      - { language: "SystemVerilog", modifier: 40 }
+      - { language: "Haskell", modifier: 30 }
+      - { language: "Elixir", modifier: 30 }
+      - { language: "APL", modifier: 30 }
+      - { language: "J", modifier: 30 }
+      - { language: "K", modifier: 30 }
+      - { language: "Q", modifier: 30 }
+      - { language: "uiua", modifier: 30 }
+      - { language: "Prolog", modifier: 30 }
+      - { language: "Lean", modifier: 30 }
+      - { language: "F#", modifier: 25 }
+      - { language: "OCaml", modifier: 25 }
+      - { language: "Matlab", modifier: 25 }
+      - { language: "R", modifier: 25 }
+      - { language: "Ada", modifier: 20 }
+      - { language: "Cobol", modifier: 20 }
+      - { language: "SQL", modifier: 15 }
+      - { language: "Powershell", modifier: 15 }
+      - { language: "Bash", modifier: 15 }
+      - { language: "Fish", modifier: 15 }
+      - { language: "Batch", modifier: 15 }
+      - { language: "Commonlisp", modifier: 20 }
+      - { language: "Scheme", modifier: 20 }
+      - { language: "C", modifier: 10 }
+      # normie loser languages
+      - { language: "Python", modifier: 0 }
+      - { language: "Java", modifier: 0 }
+      - { language: "C#", modifier: 0 }
+      - { language: "C++", modifier: 0 }
+      - { language: "Rust", modifier: 0 }
+      - { language: "Javascript", modifier: 0 }
+      - { language: "Typescript", modifier: 0 }
+      - { language: "Lua", modifier: 0 }
+      - { language: "Zig", modifier: 0 }
+      - { language: "Visual basic", modifier: 0 }
+      - { language: "Swift", modifier: 0 }
+      - { language: "Gleam", modifier: 0 }
+      - { language: "Go", modifier: 0 }
+      - { language: "Dart", modifier: 0 }
+      - { language: "Odin", modifier: 0 }
+      - { language: "JAI", modifier: 0 }
+      - { language: "PHP", modifier: 0 }
+      - { language: "Ruby", modifier: 0 }
+      - { language: "Kotlin", modifier: 0 }

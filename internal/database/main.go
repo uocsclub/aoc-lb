@@ -10,12 +10,15 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
+type YearModifiers = map[string]int
+
 type DatabaseInst struct {
 	db     *sql.DB
 	dbLock sync.Mutex
+	modifiers  map[int]YearModifiers
 }
 
-func InitDatabase(filePath string, migrationDir string) (*DatabaseInst, error) {
+func InitDatabase(filePath string, migrationDir string, modifiers map[int]YearModifiers) (*DatabaseInst, error) {
 	db, err := sql.Open("sqlite3", filePath)
 
 	if err != nil {
@@ -45,5 +48,6 @@ func InitDatabase(filePath string, migrationDir string) (*DatabaseInst, error) {
 	return &DatabaseInst{
 		db:     db,
 		dbLock: sync.Mutex{},
+		modifiers: modifiers,
 	}, nil
 }

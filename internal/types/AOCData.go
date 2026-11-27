@@ -37,6 +37,7 @@ type AOCSubmissionModifier struct {
 type AOCUserSubmission struct {
 	AOCSubmissionModifier
 	AocUserId     int
+	Year int
 	Id            int
 	SubmissionUrl string
 	Date          int

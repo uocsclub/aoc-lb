@@ -7,8 +7,8 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"strconv"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,6 +81,7 @@ func InitServer(config ServerConfig, db *database.DatabaseInst) *Server {
 	s.App.Get("/logout", s.HandleLogout)
 	s.App.Get("/modifiers", s.HandleModifiers)
 	s.App.Get("/about", s.HandleAbout)
+	s.App.Get("/nav", s.HandleNav)
 	s.App.Get("/usermodifiers", s.HandleUserModifiersGet)
 	s.App.Post("/usermodifiers", s.HandleUserModifiersPost)
 	s.App.Patch("/usermodifiers", s.HandleUserModifiersPatch)
@@ -118,7 +119,7 @@ func (s *Server) DetermineYearToRender(formValue string) *ServerYearConfig {
 
 	if year == nil {
 		year = &ServerYearConfig{
-			Year: 1969,
+			Year:     1969,
 			DayCount: 69,
 		}
 	}
@@ -152,10 +153,12 @@ func (s *Server) HandleRoot(c *fiber.Ctx) error {
 logged_out:
 
 	yearConfig := s.DetermineYearToRender(c.Query("year", ""))
+	availableYears := s.getAvailableYears()
 
 	return s.Render(c, templates.LandingPage(
 		loginWidget,
 		loggedIn,
+		availableYears,
 		yearConfig.Year,
 	))
 }
@@ -172,13 +175,17 @@ func (s *Server) HandleLeaderboard(c *fiber.Ctx) error {
 		return s.HandleRoot(c)
 	}
 
+	return s.Render(c, templates.AOCLeaderboard(data, yearConfig.DayCount))
+}
+
+func (s *Server) getAvailableYears() []int {
 	listedYears := []int{}
 	for _, y := range s.config.YearConfigs {
 		listedYears = append(listedYears, y.Year)
 	}
 	slices.Reverse(listedYears)
 
-	return s.Render(c, templates.AOCLeaderboard(data, listedYears, yearConfig.Year, yearConfig.DayCount))
+	return listedYears
 }
 
 func (s *Server) HandleOAuthRedir(c *fiber.Ctx) error {
@@ -425,13 +432,17 @@ func (s *Server) HandleModifiers(c *fiber.Ctx) error {
 	if c.Get("HX-Request") != "true" {
 		return redirect(c, "/")
 	}
-	modifiers, err := s.db.GetModifiers()
-	if err != nil {
-		log.Println(err)
-		return c.SendStatus(http.StatusInternalServerError)
+	var val string
+	if c.Method() == "GET" {
+		val = c.Query("year")
+	} else {
+		val = c.FormValue("year")
 	}
 
-	return s.Render(c, templates.ModifiersPage(modifiers))
+	year := s.DetermineYearToRender(val)
+	modifiers := s.db.GetModifiers(year.Year)
+
+	return s.Render(c, templates.ModifiersPage(modifiers, year.Year))
 }
 
 func (s *Server) HandleAbout(c *fiber.Ctx) error {
@@ -441,9 +452,25 @@ func (s *Server) HandleAbout(c *fiber.Ctx) error {
 	return s.Render(c, templates.About())
 }
 
+func (s *Server) HandleNav(c *fiber.Ctx) error {
+	if c.Get("HX-Request") != "true" {
+		// TODO get loading a year working
+		return redirect(c, "/") 
+	}
+
+	c.Set("HX-Trigger-After-Settle", "refresh-modifiers,refresh-leaderboard")
+
+	availableYears := s.getAvailableYears()
+	year := s.DetermineYearToRender(c.Query("year"))
+
+	return s.Render(c, templates.YearSelector(availableYears, year.Year))
+
+}
+
 type userSubmissionFormBody struct {
 	SubmissionId  int    `form:"id" query:"id"`
 	Day           int    `form:"day"`
+	Year          string `form:"year"`
 	StarId        int    `form:"star"`
 	LanguageName  string `form:"language"`
 	SubmissionUrl string `form:"submission-url"`
@@ -466,13 +493,10 @@ func (s *Server) HandleUserModifiersGet(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusInternalServerError)
 	}
 
-	userSubmissions, err := s.db.GetUserSubmissions(2025, aocId) // TODO
-	if err != nil {
-		log.Println(err)
-		return c.SendStatus(http.StatusInternalServerError)
-	}
+	year := s.DetermineYearToRender(c.Query("year"))
+	modifiers := s.db.GetModifiers(year.Year)
 
-	modifiers, err := s.db.GetModifiers()
+	userSubmissions, err := s.db.GetUserSubmissions(year.Year, aocId)
 	if err != nil {
 		log.Println(err)
 		return c.SendStatus(http.StatusInternalServerError)
@@ -493,7 +517,7 @@ func (s *Server) HandleUserModifiersGet(c *fiber.Ctx) error {
 		}
 	}
 
-	return s.Render(c, templates.UserModifiers(userSubmissions, modifiers, 12, formPrefill)) // TODO
+	return s.Render(c, templates.UserModifiers(userSubmissions, modifiers, year.DayCount, formPrefill, year.Year))
 }
 
 func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
@@ -510,11 +534,6 @@ func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusInternalServerError)
 	}
 
-	modifiers, err := s.db.GetModifiers()
-	if err != nil {
-		return c.SendStatus(http.StatusInternalServerError)
-	}
-
 	data := &userSubmissionFormBody{}
 	err = c.BodyParser(data)
 	if err != nil {
@@ -522,8 +541,12 @@ func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusUnprocessableEntity)
 	}
 
+	yearConfig := s.DetermineYearToRender(data.Year)
+	modifiers := s.db.GetModifiers(yearConfig.Year)
+
 	submission := &types.AOCUserSubmission{
 		AOCSubmissionModifier: types.AOCSubmissionModifier{LanguageName: data.LanguageName},
+		Year:                  yearConfig.Year,
 		AocUserId:             aocId,
 		Id:                    data.SubmissionId,
 		SubmissionUrl:         data.SubmissionUrl,
@@ -547,23 +570,25 @@ func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusUnprocessableEntity)
 	}
 
-	dayCount := 12 // TODO
+	dayCount := yearConfig.DayCount
 
 	if len(submission.SubmissionUrl) == 0 {
-		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Missing submission url"))
+		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, yearConfig.Year, "Missing submission url"))
 	}
 
 	if submission.Date <= 0 || submission.Date > dayCount {
-		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Invalid date"))
+		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, yearConfig.Year, "Invalid date"))
 	}
 
-	langModifier, err := s.db.GetModifiersByLanguageName(submission.LanguageName)
-	if err != nil {
-		fmt.Println(err)
-		return c.SendStatus(http.StatusUnprocessableEntity)
+	var langModifier *types.AOCSubmissionModifier = nil
+	for _, modifier := range modifiers {
+		if modifier.LanguageName == data.LanguageName {
+			langModifier = modifier
+		}
 	}
+
 	if langModifier == nil {
-		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Invalid language selection"))
+		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, yearConfig.Year, "Invalid language selection"))
 	}
 
 	submission.AOCSubmissionModifier = *langModifier
@@ -575,7 +600,7 @@ func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
 	}
 
 	c.Set("HX-Trigger", "refresh-leaderboard")
-	return s.Render(c, templates.OOBUpdateUserModifier(newSubmission, templates.UserModifierForm(modifiers, nil, dayCount, "")))
+	return s.Render(c, templates.OOBUpdateUserModifier(newSubmission, templates.UserModifierForm(modifiers, nil, dayCount, yearConfig.Year, "")))
 }
 
 func (s *Server) HandleUserModifiersPost(c *fiber.Ctx) error {
@@ -592,10 +617,8 @@ func (s *Server) HandleUserModifiersPost(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusInternalServerError)
 	}
 
-	modifiers, err := s.db.GetModifiers()
-	if err != nil {
-		return c.SendStatus(http.StatusInternalServerError)
-	}
+	yearConfig := s.DetermineYearToRender(c.FormValue("year"))
+	modifiers := s.db.GetModifiers(yearConfig.Year)
 
 	data := &userSubmissionFormBody{}
 	err = c.BodyParser(data)
@@ -617,35 +640,30 @@ func (s *Server) HandleUserModifiersPost(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusUnprocessableEntity)
 	}
 
-	dayCount := 12 // TODO
+	dayCount := yearConfig.DayCount
 
 	if len(submission.SubmissionUrl) == 0 {
-		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Missing submission url"))
+		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, yearConfig.Year, "Missing submission url"))
 	}
 
 	if submission.Date <= 0 || submission.Date > dayCount {
-		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Invalid date"))
+		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, yearConfig.Year, "Invalid date"))
 	}
 
-	langModifier, err := s.db.GetModifiersByLanguageName(submission.LanguageName)
-	if err != nil {
-		fmt.Println(err)
-		return c.SendStatus(http.StatusUnprocessableEntity)
-	}
+	langModifier := s.db.GetModifiersByLanguageName(yearConfig.Year, submission.LanguageName)
 	if langModifier == nil {
-		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, "Invalid language selection"))
+		return s.Render(c, templates.UserModifierForm(modifiers, submission, dayCount, yearConfig.Year, "Invalid language name"))
 	}
-
 	submission.AOCSubmissionModifier = *langModifier
 
-	submission, err = s.db.AddUserSubmission(2025, submission) // TODO
+	submission, err = s.db.AddUserSubmission(yearConfig.Year, submission)
 	if err != nil {
 		return c.SendStatus(http.StatusInternalServerError)
 	}
 
 	c.Set("HX-Trigger", "refresh-leaderboard")
 
-	return s.Render(c, templates.OOBAppendUserModifier(submission, templates.UserModifierForm(modifiers, nil, dayCount, "")))
+	return s.Render(c, templates.OOBAppendUserModifier(submission, templates.UserModifierForm(modifiers, nil, dayCount, yearConfig.Year, "")))
 }
 
 func (s *Server) HandleUserModifiersDelete(c *fiber.Ctx) error {

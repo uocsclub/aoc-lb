@@ -38,6 +38,10 @@ type ConfigFile struct {
 		StartTime string `yaml:"start_time"`
 		EndTime   string `yaml:"end_time"`
 		Timezone  string `yaml:"timezone"`
+		Modifiers []struct {
+			Language string `yaml:"language"`
+			Modifier int    `yaml:"modifier"`
+		} `yaml:"modifiers"`
 	} `yaml:"years"`
 }
 
@@ -122,7 +126,19 @@ func main() {
 		log.Fatalln("Failed to start scheduler")
 	}
 
-	db, err := database.InitDatabase(conf.Db.Path, conf.Db.Migrations)
+	modifiers := map[int]map[string]int{}
+
+	for _, year := range conf.Years {
+		for _, modifier := range year.Modifiers {
+			if modifiers[year.Year] == nil {
+				modifiers[year.Year] = map[string]int{}
+			}
+			modifiers[year.Year][modifier.Language] = modifier.Modifier
+		}
+
+	}
+
+	db, err := database.InitDatabase(conf.Db.Path, conf.Db.Migrations, modifiers)
 	if err != nil {
 		log.Println(err)
 		return

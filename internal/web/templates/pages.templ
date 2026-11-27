@@ -7,7 +7,7 @@ import (
 	"uocsclub.net/aoclb/internal/types"
 )
 
-templ LandingPage(loginWidget templ.Component, loggedIn bool, leaderboardYear int) {
+templ LandingPage(loginWidget templ.Component, loggedIn bool, listedYears []int, leaderboardYear int) {
 	<div class="nav sticky bg-[#0f0f23] top-0 left-0 right-0 flex flex-row p-2">
 		<span class="flex flex-row gap-4 self-start mr-auto">
 			<a hx-boost="true" href="/">Home</a>
@@ -18,15 +18,34 @@ templ LandingPage(loginWidget templ.Component, loggedIn bool, leaderboardYear in
 			@loginWidget
 		</span>
 	</div>
-	<div class="flex flex-row flex-wrap gap-y-10 justify-around align-center w-[100vw] h-[100%]">
+    @YearSelector(listedYears, leaderboardYear)
+	<div class="flex flex-row flex-wrap gap-y-10 justify-around align-center w-[100vw]">
 		if loggedIn {
 			<span hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-get="/usermodifiers"></span>
 		}
 		<span hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-include="find input" hx-get="/leaderboard">
-            if leaderboardYear > 0 {
-                <input type="hidden" name="year" value={leaderboardYear} />
-            }
-        </span>
+			if leaderboardYear > 0 {
+				<input type="hidden" name="year" value={ leaderboardYear }/>
+			}
+		</span>
+	</div>
+}
+
+templ YearSelector(listedYears []int, selectedYear int) {
+	<div id="year-selector" class="nav sticky bg-[#0f0f23] top-0 left-0 right-0 p-2 w-[100%] flex">
+		<input id="selected-year" type="hidden" name="year" value={ selectedYear }/>
+		<span class="flex flex-row gap-4 mx-auto">
+			for _, year := range listedYears {
+				<a
+					hx-boost="true"
+					hx-get={ fmt.Sprintf("/nav?year=%d", year) }
+					hx-target="#year-selector"
+					if year == selectedYear {
+						class="!text-[#ffff66]"
+					}
+				>{ year }</a>
+			}
+		</span>
 	</div>
 }
 
@@ -36,7 +55,7 @@ templ BackNavbar() {
 	</div>
 }
 
-templ ModifiersPage(modifiers []*types.AOCSubmissionModifier) {
+templ ModifiersPage(modifiers []*types.AOCSubmissionModifier, year int) {
 	@BackNavbar()
 	{{
 		bostedLanguages := []*types.AOCSubmissionModifier{}
@@ -53,7 +72,7 @@ templ ModifiersPage(modifiers []*types.AOCSubmissionModifier) {
 		types.SortSubmissionModifiers(bostedLanguages)
 		types.SortSubmissionModifiers(normieLanguages)
 	}}
-	<h2>Currently buffed languages</h2>
+	<h2>Currently buffed languages ({ year })</h2>
 	@RenderLanguageList(bostedLanguages)
 	<h2>Languages intentionally <b>NOT</b> buffed</h2>
 	@RenderLanguageList(normieLanguages)
@@ -70,28 +89,36 @@ templ RenderLanguageList(languages []*types.AOCSubmissionModifier) {
 	</table>
 }
 
-templ UserModifiers(userSubmissions []*types.AOCUserSubmission, allowedModifiers []*types.AOCSubmissionModifier, dayCount int, formPrefill *types.AOCUserSubmission) {
-	{{
-		slices.SortFunc(userSubmissions, func(a, b *types.AOCUserSubmission) int {
-			diff := a.Date - b.Date
-			if diff != 0 {
-				return diff
-			}
-			diff = a.Star - b.Star
-			if diff != 0 {
-				return diff
-			}
-			return strings.Compare(a.LanguageName, b.LanguageName)
-		})
-	}}
-	<section id="user-modifiers-widget" class="max-h-[80vh] w-160">
-		@UserModifierForm(allowedModifiers, formPrefill, dayCount, "")
+templ UserModifiers(userSubmissions []*types.AOCUserSubmission, allowedModifiers []*types.AOCSubmissionModifier, dayCount int, formPrefill *types.AOCUserSubmission, year int) {
+	<div
+		id="user-modifiers"
+		class="min-w-200 flex flex-col items-center h-min"
+		hx-trigger="refresh-modifiers from:body"
+		hx-get="/usermodifiers"
+		hx-include="#selected-year"
+		hx-target="this"
+		hx-swap="outerHTML"
+	>
+		{{
+			slices.SortFunc(userSubmissions, func(a, b *types.AOCUserSubmission) int {
+				diff := a.Date - b.Date
+				if diff != 0 {
+					return diff
+				}
+				diff = a.Star - b.Star
+				if diff != 0 {
+					return diff
+				}
+				return strings.Compare(a.LanguageName, b.LanguageName)
+			})
+		}}
+		@UserModifierForm(allowedModifiers, formPrefill, dayCount, year, "")
 		<ul id="user-modifiers-list" class="grid grid-cols-[min-content_1fr_min-content_min-content_min-content] gap-2">
 			for _, modifier := range userSubmissions {
 				@UserModifier(modifier)
 			}
 		</ul>
-	</section>
+	</div>
 }
 
 templ UserModifier(modifier *types.AOCUserSubmission) {
@@ -134,7 +161,7 @@ templ OOBUpdateUserModifier(modifier *types.AOCUserSubmission, otherContent temp
 	@otherContent
 }
 
-templ UserModifierForm(allowedModifiers []*types.AOCSubmissionModifier, modifier *types.AOCUserSubmission, dayCount int, formErr string) {
+templ UserModifierForm(allowedModifiers []*types.AOCSubmissionModifier, modifier *types.AOCUserSubmission, dayCount int, year int, formErr string) {
 	{{
 		types.SortSubmissionModifiers(allowedModifiers)
 		if modifier == nil {
@@ -160,6 +187,7 @@ templ UserModifierForm(allowedModifiers []*types.AOCSubmissionModifier, modifier
 		class="flex flex-col gap-3 p-1"
 	>
 		<input type="hidden" name="id" value={ modifier.Id }/>
+		<input type="hidden" name="year" value={ year }/>
 		<span>
 			<select required name="day">
 				for i := range dayCount {
@@ -185,6 +213,7 @@ templ UserModifierForm(allowedModifiers []*types.AOCSubmissionModifier, modifier
 					}
 				>Star 2</option>
 			</select>
+            ({year})
 		</span>
 		<span>
 			<label for="user-modifier-form-language">Language: </label>
