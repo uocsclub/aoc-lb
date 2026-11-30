@@ -19,7 +19,7 @@ templ LandingPage(loginWidget templ.Component, loggedIn bool, listedYears []int,
 		</span>
 	</div>
     @YearSelector(listedYears, leaderboardYear)
-	<div class="flex flex-row flex-wrap gap-y-10 justify-around align-center w-[100vw]">
+	<div class="flex flex-row flex-wrap gap-y-10 justify-around align-center w-[100vw] h-[100%]">
 		if loggedIn {
 			<span hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-get="/usermodifiers"></span>
 		}
@@ -40,6 +40,7 @@ templ YearSelector(listedYears []int, selectedYear int) {
 					hx-boost="true"
 					hx-get={ fmt.Sprintf("/nav?year=%d", year) }
 					hx-target="#year-selector"
+                    hx-swap="outerHTML"
 					if year == selectedYear {
 						class="!text-[#ffff66]"
 					}

@@ -9,7 +9,7 @@ import (
 templ AOCLeaderboard(data types.AOCData,  daycount int) {
 	<div
         id="aoc-leaderboard"
-		class="min-w-200 flex flex-col items-center pb-10 overflow-y-auto h-[100%]"
+		class="min-w-200 flex flex-col items-center pb-10 overflow-y-auto h-[80%] pb-30"
 		hx-trigger="refresh-leaderboard from:body"
 		hx-get="/leaderboard"
         hx-include="#selected-year"
