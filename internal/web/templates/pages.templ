@@ -254,9 +254,10 @@ templ UserModifierForm(allowedModifiers []*types.AOCSubmissionModifier, modifier
 templ About() {
 	@BackNavbar()
 	<div class="flex flex-row justify-center max-h-[100%]">
-		<div class="w-200 [&_p]:text-left [&_p]:mb-5 mb-25 mx-5 overflow-y-auto">
-            <h2 class="text-bold">FAQ</h2>
+		<div class="w-200 [&_p]:text-center [&_p]:mb-5 mb-25 mx-5 px-5 overflow-y-auto">
+            <h2>2026</h2>
             <h3>How do I participate</h3>
+            <p>
                 The challenges are hosted on the original 
                 <a href="https://adventofcode.com">Advent of code</a>
                 website. You create an account and join our private leaderboard.
@@ -264,6 +265,31 @@ templ About() {
                 <a target="_blank" href="https://uocsclub.net/discord">discord</a>. 
                 This website lists the rules and an updated leaderboard for
                 people's submission modifiers. It updates every 45min using the AoC leaderboard
+            </p>
+            <h3>What are the prizes?</h3>
+            <p>
+                This year, we are offering the top 3 contestants the choice between the following prizes
+                <ul>
+                    <li class="list-disc !ml-15">Donald Knuth's The art of Computer Programming Vol. 1</li>
+                    <li class="list-disc !ml-15">The dragon book (Compilers: Principles, Techniques, and Tools)</li>
+                    <li class="list-disc !ml-15">A Yubikey</li>
+                    <li class="list-disc !ml-15">Advent of code merch</li>
+                </ul>
+            </p>
+            <h2 class="text-bold">FAQ</h2>
+            <h3>LLM Usage</h3>
+            <p>
+                The csclub moderators for
+                advent of code reserve the right to disqualify someone from
+                prizes if their submissions are blatantly vibe-coded. This is
+                not a witch-hunt, we know we can't stop you from cheating,
+                however we'd ask you kindly keep that out of the leaderboard as
+                it is unfun for everyone else competing.
+                <br/> 
+                <br/> 
+                LLMs were in no way used for the creation of this website at
+                the time of this being committed. 
+            </p>
 			<h3>What is this leaderboard</h3>
 			<p>
 				We find that Advent of code penalizes people for using weird and niche
