@@ -2,6 +2,7 @@ package database
 
 import (
 	"sync"
+	"time"
 
 	"database/sql"
 	"github.com/golang-migrate/migrate/v4"
@@ -12,13 +13,20 @@ import (
 
 type YearModifiers = map[string]int
 
+type YearConfig struct {
+	Modifiers YearModifiers
+	SubmissionStart time.Time
+	SubmissionEnd time.Time
+
+}
+
 type DatabaseInst struct {
 	db     *sql.DB
 	dbLock sync.Mutex
-	modifiers  map[int]YearModifiers
+	yearConfig  map[int]YearConfig
 }
 
-func InitDatabase(filePath string, migrationDir string, modifiers map[int]YearModifiers) (*DatabaseInst, error) {
+func InitDatabase(filePath string, migrationDir string, yearConfigs map[int]YearConfig) (*DatabaseInst, error) {
 	db, err := sql.Open("sqlite3", filePath)
 
 	if err != nil {
@@ -48,6 +56,6 @@ func InitDatabase(filePath string, migrationDir string, modifiers map[int]YearMo
 	return &DatabaseInst{
 		db:     db,
 		dbLock: sync.Mutex{},
-		modifiers: modifiers,
+		yearConfig: yearConfigs,
 	}, nil
 }

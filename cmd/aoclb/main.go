@@ -126,19 +126,23 @@ func main() {
 		log.Fatalln("Failed to start scheduler")
 	}
 
-	modifiers := map[int]map[string]int{}
+	configs := map[int]database.YearConfig{}
 
 	for _, year := range conf.Years {
 		for _, modifier := range year.Modifiers {
-			if modifiers[year.Year] == nil {
-				modifiers[year.Year] = map[string]int{}
+			if _, exist := configs[year.Year]; !exist {
+				configs[year.Year] = database.YearConfig{
+					SubmissionStart: fetcherConfigs[year.Year].StartTime,
+					SubmissionEnd: fetcherConfigs[year.Year].EndTime,
+					Modifiers: database.YearModifiers{},
+				}
 			}
-			modifiers[year.Year][modifier.Language] = modifier.Modifier
+			configs[year.Year].Modifiers[modifier.Language] = modifier.Modifier
 		}
 
 	}
 
-	db, err := database.InitDatabase(conf.Db.Path, conf.Db.Migrations, modifiers)
+	db, err := database.InitDatabase(conf.Db.Path, conf.Db.Migrations, configs)
 	if err != nil {
 		log.Println(err)
 		return

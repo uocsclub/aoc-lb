@@ -517,7 +517,7 @@ func (s *Server) HandleUserModifiersGet(c *fiber.Ctx) error {
 		}
 	}
 
-	return s.Render(c, templates.UserModifiers(userSubmissions, modifiers, year.DayCount, formPrefill, year.Year))
+	return s.Render(c, templates.UserModifiers(userSubmissions, modifiers, year.DayCount, formPrefill, year.Year, !s.db.CanSubmitModifier(year.Year)))
 }
 
 func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
@@ -543,6 +543,9 @@ func (s *Server) HandleUserModifiersPatch(c *fiber.Ctx) error {
 
 	yearConfig := s.DetermineYearToRender(data.Year)
 	modifiers := s.db.GetModifiers(yearConfig.Year)
+	if !s.db.CanSubmitModifier(yearConfig.Year) {
+		return c.SendStatus(http.StatusForbidden)
+	}
 
 	submission := &types.AOCUserSubmission{
 		AOCSubmissionModifier: types.AOCSubmissionModifier{LanguageName: data.LanguageName},
@@ -618,6 +621,9 @@ func (s *Server) HandleUserModifiersPost(c *fiber.Ctx) error {
 	}
 
 	yearConfig := s.DetermineYearToRender(c.FormValue("year"))
+	if !s.db.CanSubmitModifier(yearConfig.Year) {
+		return c.SendStatus(http.StatusForbidden)
+	}
 	modifiers := s.db.GetModifiers(yearConfig.Year)
 
 	data := &userSubmissionFormBody{}
@@ -696,6 +702,9 @@ func (s *Server) HandleUserModifiersDelete(c *fiber.Ctx) error {
 		return c.SendStatus(http.StatusNotFound)
 	}
 	if submission.AocUserId != aocId {
+		return c.SendStatus(http.StatusForbidden)
+	}
+	if !s.db.CanSubmitModifier(submission.Year) {
 		return c.SendStatus(http.StatusForbidden)
 	}
 

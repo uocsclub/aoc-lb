@@ -92,7 +92,7 @@ templ RenderLanguageList(languages []*types.AOCSubmissionModifier) {
 	</table>
 }
 
-templ UserModifiers(userSubmissions []*types.AOCUserSubmission, allowedModifiers []*types.AOCSubmissionModifier, dayCount int, formPrefill *types.AOCUserSubmission, year int) {
+templ UserModifiers(userSubmissions []*types.AOCUserSubmission, allowedModifiers []*types.AOCSubmissionModifier, dayCount int, formPrefill *types.AOCUserSubmission, year int, frozen bool) {
 	<div
 		id="user-modifiers"
 		class="min-w-200 flex flex-col items-center h-min"
@@ -115,12 +115,16 @@ templ UserModifiers(userSubmissions []*types.AOCUserSubmission, allowedModifiers
 				return strings.Compare(a.LanguageName, b.LanguageName)
 			})
 		}}
-		@UserModifierForm(allowedModifiers, formPrefill, dayCount, year, "")
-		<ul id="user-modifiers-list" class="grid grid-cols-[min-content_1fr_min-content_min-content_min-content] gap-2">
-			for _, modifier := range userSubmissions {
-				@UserModifier(modifier)
-			}
-		</ul>
+        if !frozen {
+            @UserModifierForm(allowedModifiers, formPrefill, dayCount, year, "")
+                <ul id="user-modifiers-list" class="grid grid-cols-[min-content_1fr_min-content_min-content_min-content] gap-2">
+                for _, modifier := range userSubmissions {
+                    @UserModifier(modifier)
+                }
+            </ul>
+        }else {
+            <p>Leaderboard frozen right now</p>
+        }
 	</div>
 }
 

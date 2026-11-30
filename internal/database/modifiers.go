@@ -2,10 +2,12 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"uocsclub.net/aoclb/internal/types"
 )
@@ -14,10 +16,29 @@ func (d *DatabaseInst) GetUserSubmissions(year int, aocUserId int) ([]*types.AOC
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
-	return getUserSubmissionsByFilter(d.db, "user_id = ? AND year = ?", &d.modifiers, aocUserId, year)
+	return getUserSubmissionsByFilter(d.db, "user_id = ? AND year = ?", &d.yearConfig, aocUserId, year)
+}
+
+func (d *DatabaseInst) CanSubmitModifier(year int) bool {
+	var config YearConfig
+	var exists bool
+	if config, exists = d.yearConfig[year]; !exists {
+		return false
+	}
+
+	now := time.Now()
+
+	if now.Before(config.SubmissionStart) || now.After(config.SubmissionEnd) {
+		return false
+	}
+
+	return true
 }
 
 func (d *DatabaseInst) AddUserSubmission(year int, submission *types.AOCUserSubmission) (*types.AOCUserSubmission, error) {
+	if !d.CanSubmitModifier(year) {
+		return nil, errors.New("Leaderboard frozen")
+	}
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
@@ -56,6 +77,9 @@ func (d *DatabaseInst) AddUserSubmission(year int, submission *types.AOCUserSubm
 }
 
 func (d *DatabaseInst) UpdateUserSubmission(submission *types.AOCUserSubmission) (*types.AOCUserSubmission, error) {
+	if !d.CanSubmitModifier(submission.Year) {
+		return nil, errors.New("Leaderboard frozen")
+	}
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
@@ -89,6 +113,17 @@ func (d *DatabaseInst) UpdateUserSubmission(submission *types.AOCUserSubmission)
 }
 
 func (d *DatabaseInst) DeleteUserSubmission(submissionId int) error {
+	// do this before lock to avoid deadlock
+	sub, err := d.GetUserSubmissionById(submissionId)
+	if err != nil {
+		return err
+	}
+	if sub == nil {
+		return errors.New("Not found")
+	}
+	if !d.CanSubmitModifier(sub.Year) {
+		return errors.New("Leaderboard frozen")
+	}
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
@@ -117,7 +152,7 @@ func (d *DatabaseInst) GetUserSubmissionById(submissionId int) (*types.AOCUserSu
 	d.dbLock.Lock()
 	defer d.dbLock.Unlock()
 
-	submissions, err := getUserSubmissionsByFilter(d.db, " id = ?", &d.modifiers, submissionId)
+	submissions, err := getUserSubmissionsByFilter(d.db, " id = ?", &d.yearConfig, submissionId)
 	if err != nil {
 		return nil, err
 	}
@@ -131,11 +166,11 @@ func (d *DatabaseInst) GetUserSubmissionById(submissionId int) (*types.AOCUserSu
 func (d *DatabaseInst) GetModifiers(year int) []*types.AOCSubmissionModifier {
 	out := []*types.AOCSubmissionModifier{}
 
-	if _, exists := d.modifiers[year]; !exists {
+	if _, exists := d.yearConfig[year]; !exists {
 		return out
 	}
 
-	for k, v := range d.modifiers[year] {
+	for k, v := range d.yearConfig[year].Modifiers {
 		out = append(out, &types.AOCSubmissionModifier{
 			LanguageName:       k,
 			ModifierDecPercent: v,
@@ -146,22 +181,22 @@ func (d *DatabaseInst) GetModifiers(year int) []*types.AOCSubmissionModifier {
 }
 
 func (d *DatabaseInst) GetModifiersByLanguageName(year int, languageName string) *types.AOCSubmissionModifier {
-	if _, exists := d.modifiers[year]; !exists {
+	if _, exists := d.yearConfig[year]; !exists {
 		log.Println("here1")
 		return nil
 	}
 
-	if _, exists := d.modifiers[year][languageName]; !exists {
+	if _, exists := d.yearConfig[year].Modifiers[languageName]; !exists {
 		return nil
 	}
 
 	return &types.AOCSubmissionModifier{
 		LanguageName:       languageName,
-		ModifierDecPercent: d.modifiers[year][languageName],
+		ModifierDecPercent: d.yearConfig[year].Modifiers[languageName],
 	}
 }
 
-func getUserSubmissionsByFilter(db *sql.DB, filter string, modifiers *map[int]YearModifiers, args ...any) ([]*types.AOCUserSubmission, error) {
+func getUserSubmissionsByFilter(db *sql.DB, filter string, yearConfig *map[int]YearConfig, args ...any) ([]*types.AOCUserSubmission, error) {
 
 	query := `SELECT 
 			day,
@@ -218,8 +253,8 @@ func getUserSubmissionsByFilter(db *sql.DB, filter string, modifiers *map[int]Ye
 			continue
 		}
 
-		if _, exists := (*modifiers)[rowData.Year]; exists {
-			if v, exists := (*modifiers)[rowData.Year][rowData.LanguageName]; exists {
+		if config, exists := (*yearConfig)[rowData.Year]; exists {
+			if v, exists := config.Modifiers[rowData.LanguageName]; exists {
 				rowData.ModifierDecPercent = v
 				goto MODIFIER_SET
 			}
