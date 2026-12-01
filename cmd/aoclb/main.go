@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"os"
-	"strconv"
 	"time"
 
 	"github.com/goccy/go-yaml"
@@ -60,7 +59,7 @@ func (c *ConfigFile) ToAOCConfigs() map[int]fetcher.AOCFetcherConfig {
 		}
 		entry := fetcher.AOCFetcherConfig{
 			SessionCookie: c.SessionToken,
-			LeaderboardId: strconv.Itoa(c.LeaderboardId),
+			LeaderboardId: c.LeaderboardId,
 			DayCount:      year.Days,
 			Year:          year.Year,
 			UserAgent:     c.UserAgent,

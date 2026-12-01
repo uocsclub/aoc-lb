@@ -8,7 +8,7 @@ type AOCResponseLeaderboard struct {
 	OwnerId        int                              `json:"owner_id"`
 	NumDays        int                              `json:"num_days"`
 	StartTimestamp int                              `json:"day1_ts"`
-	Year           int                           `json:"event"`
+	Year           int                              `json:"event,string"`
 	Members        map[string]*AOCLeaderboardMember `json:"members,omitempty"`
 }
 

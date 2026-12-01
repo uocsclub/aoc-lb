@@ -4,17 +4,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"time"
-	"io"
 
 	"uocsclub.net/aoclb/internal/types"
 )
 
 type AOCFetcherConfig struct {
 	SessionCookie string
-	LeaderboardId string
+	LeaderboardId int
 	Year          int
 	DayCount      int
 	StartTime     time.Time
@@ -27,7 +27,7 @@ func FetchAOCLeaderboard(config *AOCFetcherConfig) (types.AOCData, error) {
 
 	req, err := http.NewRequest(
 		"GET",
-		fmt.Sprintf("https://adventofcode.com/%s/leaderboard/private/view/%s.json", config.Year, config.LeaderboardId),
+		fmt.Sprintf("https://adventofcode.com/%d/leaderboard/private/view/%d.json", config.Year, config.LeaderboardId),
 		nil,
 	)
 
@@ -55,15 +55,17 @@ func FetchAOCLeaderboard(config *AOCFetcherConfig) (types.AOCData, error) {
 	}
 	defer resp.Body.Close()
 
-	decoder := json.NewDecoder(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Printf("ERROR: %s\n", err)
+		return nil, errors.New("Failed to fetch AOC")
+	}
 
 	requestData := AOCResponseLeaderboard{}
-	err = decoder.Decode(&requestData)
+	err = json.Unmarshal(body, &requestData)
 	if err != nil {
-		body, err := io.ReadAll(resp.Body)
-		if err == nil {
-			log.Printf("ERROR: %s\n", string(body))
-		}
+		log.Println("ERROR: %s\n", err)
+		log.Printf("BODY: %s\n", string(body))
 		return nil, errors.New("Failed to fetch AOC")
 	}
 

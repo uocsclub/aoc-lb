@@ -139,7 +139,7 @@ templ UserModifier(modifier *types.AOCUserSubmission) {
 		<button
 			hx-get="/usermodifiers"
 			hx-vals={ fmt.Sprintf("{\"id\":\"%d\"}", modifier.Id) }
-			hx-target="#user-modifiers-widget"
+			hx-target="#user-modifiers"
 			hx-swap="outerHTML"
 		>Edit</button>
 		<button
@@ -245,7 +245,7 @@ templ UserModifierForm(allowedModifiers []*types.AOCSubmissionModifier, modifier
 				type="button"
 				hx-trigger="click"
 				hx-get="/usermodifiers"
-				hx-target="#user-modifiers-widget"
+				hx-target="#user-modifiers"
 				hx-swap="outerHTML"
 			>Clear</button>
 		</span>
